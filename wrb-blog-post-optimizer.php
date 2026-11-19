@@ -3,7 +3,7 @@
  * Plugin Name: WRB Blog Post Optimizer
  * Plugin URI: https://writerankbuild.com/blog-post-optimizer/
  * Description: Optimize any blog post in one click with Write Rank Build. Preview the new version side by side and approve before anything changes.
- * Version: 1.9.2
+ * Version: 1.9.3
  * Author: Write Rank Build
  * Author URI: https://writerankbuild.com
  * Requires at least: 6.3
@@ -13,7 +13,7 @@
  */
 if ( ! defined( 'ABSPATH' ) ) exit;
 
-define( 'WRBC_VER', '1.9.2' );
+define( 'WRBC_VER', '1.9.3' );
 define( 'WRBC_FILE', __FILE__ );
 define( 'WRBC_URL', plugin_dir_url( __FILE__ ) );
 if ( ! defined( 'WRBC_SERVER' ) ) define( 'WRBC_SERVER', 'https://writerankbuild.com' );

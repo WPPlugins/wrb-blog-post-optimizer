@@ -1,10 +1,10 @@
 === WRB Blog Post Optimizer ===
 Contributors: writerankbuild
-Tags: seo, blog, content optimization, social media, ai
+Tags: ai, seo, content optimization, content refresh, update posts
 Requires at least: 6.3
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.9.2
+Stable tag: 1.9.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -109,6 +109,9 @@ It works with posts written in the block editor or the classic editor. Posts bui
 
 == Changelog ==
 
+= 1.9.3 =
+* Fixed: the "Write Rank Build" admin menu icon now displays at the correct size (it is a crisp SVG instead of a large image).
+
 = 1.9.2 =
 * New: a single **Write Rank Build** hub. Every tool — Optimize, Bulk, Social posts, Product and Category optimizers, and Settings — now lives in one menu with a dashboard, instead of being spread across the Posts and Products menus.
 * Redesigned, easier-to-use screens with inline help and tooltips.
@@ -142,6 +145,9 @@ It works with posts written in the block editor or the classic editor. Posts bui
 * Original links in your post are kept exactly as they were.
 
 == Upgrade Notice ==
+
+= 1.9.3 =
+Fixes the size of the Write Rank Build admin menu icon.
 
 = 1.9.2 =
 All your WRB tools are now in one "Write Rank Build" menu with a dashboard. No changes to your posts.

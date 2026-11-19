@@ -14,9 +14,9 @@ function wrbc_hub_url( $slug = 'wrb-hub', $args = array() ) {
 	return add_query_arg( array_merge( array( 'page' => $slug ), $args ), admin_url( 'admin.php' ) );
 }
 
-/** Brand menu icon (the WRB mark). */
+/** Brand menu icon (the WRB mark) as an inline SVG data URI, so WordPress sizes it to 20x20 in the admin menu. */
 function wrbc_hub_menu_icon() {
-	return WRBC_URL . 'assets/wrb-mark-white.png';
+	return 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNDQgMTYwIj48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwLjAwMDAwMCwxNjAuMDAwMDAwKSBzY2FsZSgwLjEwMDAwMCwtMC4xMDAwMDApIiBmaWxsPSIjYTdhYWFkIiBzdHJva2U9Im5vbmUiPiA8cGF0aCBkPSJNMTE1MCAxNDkwIGMtMTA3IC02MSAtMTk2IC0xMTMgLTE5NyAtMTE3IC0yIC01IDIwIC0yMSA0OCAtMzggMjggLTE2IDU1IC0zMyA2MCAtMzYgOSAtNSAtNDkgLTE1NyAtOTMgLTI0MiBsLTE5IC0zOSAtMjU3IDMgYy0yMzAgMyAtMjYwIDIgLTI4OSAtMTQgLTgyIC00NCAtODIgLTE3MCAtMSAtMjE0IDI5IC0xNiA2NSAtMTggMzE4IC0yMSAzMDkgLTQgMzcyIDMgNDA5IDQyIDEyIDEzIDU1IDEwMSA5NSAxOTUgNDEgOTUgNzYgMTc0IDc5IDE3NyAzIDMgMzMgLTcgNjcgLTIxIDM0IC0xNCA2NCAtMjQgNjYgLTIyIDMgMiAtMiAzOCAtMTAgNzggLTggNDEgLTI3IDEzNyAtNDEgMjE0IC0xNSA3NyAtMzAgMTQ1IC0zNCAxNTIgLTQgOCAtNjcgLTIyIC0yMDEgLTk3eiBNNzQgNjIxIGMtNDUgLTI3IC02NCAtNTkgLTY0IC0xMDYgMCAtNTggMzAgLTEwMiA3OSAtMTE1IDI3IC03IDE4NyAtMTAgNDc3IC04IGw0MzYgMyAyOSAzMiBjMTYgMTggMzIgNDUgMzUgNTkgMTAgNDEgLTEzIDEwMCAtNDkgMTI2IGwtMzIgMjMgLTQ0MCAzIGMtNDIwIDIgLTQ0MSAxIC00NzEgLTE3eiBNNjkgMjM0IGMtNzUgLTMxIC05MyAtMTQwIC0zMSAtMTk1IGwyOSAtMjYgMzU5IC02IGM0MzMgLTggNDU0IC02IDQ5NCA0MCA1MyA1OSAzNSAxNTQgLTM0IDE4NyAtMzAgMTQgLTgyIDE2IC00MDggMTUgLTMwOCAwIC0zNzkgLTMgLTQwOSAtMTV6Ii8+IDwvZz48L3N2Zz4=';
 }
 
 /* Register the single top-level menu and all tool pages, in order. */
