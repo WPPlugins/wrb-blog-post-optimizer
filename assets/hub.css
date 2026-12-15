@@ -4,7 +4,7 @@
   --wrb-grad:linear-gradient(120deg,#E11D74 0%,#B5179E 48%,#8E24AA 100%);
   --wrb-ink:#1f2328; --wrb-muted:#6b7280; --wrb-line:#e6e6ea;
   --wrb-card:#fff; --wrb-soft:#faf7fb;
-  max-width:1180px;
+  max-width:none;
 }
 .wrbh *{box-sizing:border-box}
 .wrbh h1,.wrbh h2,.wrbh h3{color:var(--wrb-ink)}
@@ -23,6 +23,28 @@
 .wrbh-pill .wrbh-dot{font-size:11px;vertical-align:middle;margin-right:4px}
 .wrbh-btn{background:#fff;color:var(--wrb-violet);border:none;border-radius:10px;padding:9px 16px;font-weight:700;font-size:13px;cursor:pointer;text-decoration:none;box-shadow:0 2px 6px rgba(0,0,0,.12);white-space:nowrap}
 .wrbh-btn:hover{color:var(--wrb-pink);box-shadow:0 3px 10px rgba(0,0,0,.18)}
+
+/* "how this works" help panel (shared across every tool screen) */
+.wrbh-how{background:var(--wrb-soft);border:1px solid var(--wrb-line);border-radius:14px;padding:18px 22px;margin:16px 0 4px;max-width:none}
+.wrbh-how h2{font-size:12px;margin:0 0 7px;text-transform:uppercase;letter-spacing:.7px;color:var(--wrb-violet);font-weight:700;padding:0}
+.wrbh-how p{margin:0 0 8px;color:var(--wrb-ink);font-size:13.5px;line-height:1.55;max-width:78ch}
+.wrbh-howsteps{margin:4px 0 0;padding-left:1.35em}
+.wrbh-howsteps li{margin:5px 0;color:var(--wrb-ink);font-size:13.5px;line-height:1.5;max-width:78ch}
+.wrbh-howtip{color:var(--wrb-muted);font-size:12.5px;margin:10px 0 0}
+
+/* "pick a post" launcher list */
+.wrbh-pick{background:var(--wrb-card);border:1px solid var(--wrb-line);border-radius:14px;padding:16px 18px;margin:16px 0 4px;max-width:none}
+.wrbh-pick-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+.wrbh-pick-head strong{font-size:14px}
+.wrbh-pick-search{border:1px solid var(--wrb-line);border-radius:9px;padding:7px 11px;font-size:13px;min-width:220px;background:#fff;color:var(--wrb-ink)}
+.wrbh-pick-search:focus{border-color:var(--wrb-pink2);outline:none;box-shadow:0 0 0 3px rgba(225,29,116,.12)}
+.wrbh-pick-list{max-height:460px;overflow:auto;border-top:1px solid var(--wrb-line);margin-top:6px}
+.wrbh-pick-row{display:flex;align-items:center;gap:14px;padding:11px 2px;border-bottom:1px solid var(--wrb-line)}
+.wrbh-pick-t{min-width:0;flex:1}
+.wrbh-pick-ti{display:block;font-weight:600;font-size:14px;color:var(--wrb-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wrbh-pick-m{display:block;color:var(--wrb-muted);font-size:12px;margin-top:1px}
+.wrbh-pick-go{flex:none;background:var(--wrb-grad);color:#fff;border-radius:9px;padding:8px 15px;font-weight:700;font-size:13px;text-decoration:none;white-space:nowrap}
+.wrbh-pick-go:hover{color:#fff;opacity:.93}
 
 /* section heads */
 .wrbh-sec{display:flex;align-items:center;gap:12px;margin:26px 2px 14px}
@@ -120,3 +142,23 @@
 .wrbh-privacy{max-width:860px;margin-top:22px;color:var(--wrb-muted);font-size:13px;line-height:1.6}
 .wrbh-privacy h3{font-size:14px;margin:0 0 6px;color:var(--wrb-ink)}
 .wrbh-privacy a{color:var(--wrb-pink)}
+
+/* --- width consistency: hero and content share one width on every hub page --- */
+.wrap.wrbc.wrbh{max-width:none}            /* stretch hub pages to fill the admin content area */
+.wrbh-form .wrbh-panel{max-width:none}     /* Settings cards fill the width (inputs keep their own readable width) */
+.wrbh-privacy{max-width:none}
+.wrbc-bulk .wrbc-card{max-width:none}      /* Bulk Optimize panels fill the width */
+
+/* --- review prompt (modern, not a plain square notice) --- */
+.wrbh-review{position:relative;display:flex;gap:16px;align-items:flex-start;background:linear-gradient(120deg,#ffffff,#faf4fb);border:1px solid #f0e2f6;border-left:4px solid var(--wrb-pink);border-radius:14px;padding:18px 46px 18px 20px;margin:14px 0 4px;box-shadow:0 6px 18px rgba(142,36,170,.07)}
+.wrbh-review-ic{width:44px;height:44px;flex:0 0 44px;border-radius:12px;background:var(--wrb-grad);color:#fff;display:flex;align-items:center;justify-content:center;font-size:22px}
+.wrbh-review-body h3{margin:0 0 4px;font-size:16px;font-weight:700}
+.wrbh-review-body p{margin:0 0 12px;color:var(--wrb-muted);font-size:13.5px;line-height:1.55;max-width:74ch}
+.wrbh-review-actions{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.wrbh-review-btn{background:var(--wrb-grad);color:#fff;border-radius:10px;padding:9px 18px;font-weight:700;font-size:13px;text-decoration:none}
+.wrbh-review-btn:hover{color:#fff;opacity:.93}
+.wrbh-review-link{color:var(--wrb-muted);font-size:13px;text-decoration:none}
+.wrbh-review-link:hover{color:var(--wrb-pink)}
+.wrbh-review-x{position:absolute;top:10px;right:14px;color:#b9aec2;font-size:22px;line-height:1;text-decoration:none}
+.wrbh-review-x:hover{color:var(--wrb-pink)}
+@media (max-width:600px){.wrbh-review{flex-direction:column;gap:12px}}

@@ -101,3 +101,42 @@
 .wrbcp-apply label{margin-right:12px;display:inline-block;margin-bottom:4px}
 .wrbcp-box ul{list-style:disc;padding-left:1.4em}
 .wrbcp-box ol{list-style:decimal;padding-left:1.4em}
+
+/* FAQ Builder — Search Console add-on (matches the WRB card look) */
+.wrbcf-gsc h2{margin-top:0}
+#wrbcf-gsc-list{margin:12px 0;border:1px solid #dcdcde;border-radius:10px;padding:4px 14px;max-height:360px;overflow:auto}
+.wrbcf-gscq{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid #f0f0f1;cursor:pointer}
+.wrbcf-gscq:first-child{border-top:none}
+.wrbcf-gscq input{margin-top:3px}
+.wrbcf-gscq-main{display:flex;flex-direction:column;gap:2px}
+.wrbcf-gscq-q{font-weight:600}
+.wrbcf-gscq-m{color:#646970;font-size:12px}
+.wrbcf-gsc-opp{display:inline-block;background:#fcf0e3;color:#8a4b00;font-size:11px;font-weight:700;border-radius:999px;padding:2px 10px;margin-left:6px;vertical-align:1px}
+#wrbcf-gsc-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:6px}
+.wrbc-opt-row{margin:10px 0 4px}
+.wrbcf-src{margin-top:10px;padding:8px 12px;background:#faf5fd;border:1px solid #efe1f8;border-radius:8px;font-size:13px;display:flex;flex-direction:column;gap:6px}
+.wrbcf-ref{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.wrbcf-src-tag{background:#8a3fd1;color:#fff;font-size:11px;font-weight:700;border-radius:999px;padding:2px 9px;white-space:nowrap}
+.wrbcf-src-tag.is-internal{background:#2d7d46}
+.wrbcf-src a{font-weight:600;text-decoration:none;color:#8a3fd1}
+.wrbcf-src a:hover{text-decoration:underline}
+.wrbcf-src-x{color:#b32d2e!important;text-decoration:none;font-size:12px}
+.wrbcf-srcstatus{margin:8px 0 0;min-height:1em}
+
+/* Quotable Stats — admin screen */
+.wrbcq-spotlist{margin:.5em 0 1em;padding-left:1.1em;color:#646970}
+.wrbcq-spotlist li{margin:.25em 0;font-style:italic}
+.wrbcq-outhead{margin:1.2em 0 .2em}
+.wrbcq-outsub{margin:0 0 1em}
+.wrbcq-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}
+.wrbcq-card{padding:18px 20px}
+.wrbcq-card.is-done{opacity:.7;border-color:#1a7f37}
+.wrbcq-figure{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.wrbcq-value{font-size:2rem;font-weight:800;line-height:1;color:#e6197f}
+.wrbcq-claim{font-weight:600}
+.wrbcq-spot{margin:.6em 0 0;color:#646970;font-size:13px}
+.wrbcq-source{margin:.6em 0 0;font-size:13px}
+.wrbcq-source a{word-break:break-all}
+.wrbcq-verify{color:#646970}
+.wrbcq-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
+.wrbcq-status{font-size:13px;color:#646970}

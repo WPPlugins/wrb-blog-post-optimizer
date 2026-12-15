@@ -143,7 +143,7 @@ function wrbc_bulk_payload() {
 		'ready'   => array_map( $row, $ready ),
 		'failed'  => array_map( function ( $pid ) use ( $row ) { return array_merge( $row( $pid ), array( 'error' => get_post_meta( $pid, '_wrb_failed', true ) ) ); }, $failed ),
 		'credits' => isset( $acc['credits'] ) ? (int) $acc['credits'] : null,
-		'buy'     => $acc['buy_url'] ?? WRBC_SERVER,
+		'buy'     => wrbc_buy_url( $acc ),
 	);
 }
 
@@ -158,21 +158,17 @@ function wrbc_bulk_page() {
 	$q     = new WP_Query( array( 'post_type' => 'post', 'post_status' => array( 'publish', 'draft', 'future', 'private' ), 'posts_per_page' => 500, 'orderby' => 'date', 'order' => 'DESC', 'no_found_rows' => true ) );
 	$added = isset( $_GET['added'] ) ? absint( wp_unslash( $_GET['added'] ) ) : -1; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display-only count.
 	?>
-	<div class="wrap wrbc wrbc-bulk">
-		<div class="wrbc-head">
-			<div>
-				<p class="wrbc-kicker">Bulk optimize</p>
-				<h1>Optimize your old posts in one batch</h1>
-			</div>
-			<div class="wrbc-credits">
-				<?php if ( empty( $acc['email'] ) ) : ?>
-					<a class="button button-primary" href="<?php echo esc_url( admin_url( 'options-general.php?page=wrbc-settings' ) ); ?>">Connect your account</a>
-				<?php else : ?>
-					<span><b id="wrbb-credits"><?php echo (int) ( $acc['credits'] ?? 0 ); ?></b> credits</span>
-					<a href="<?php echo esc_url( $acc['buy_url'] ?? WRBC_SERVER ); ?>" target="_blank" rel="noopener">Buy more</a>
-				<?php endif; ?>
-			</div>
-		</div>
+	<div class="wrap wrbc wrbh wrbc-bulk">
+		<?php wrbc_hub_header( 'Bulk Optimize', 'Optimize a batch of older posts at once', true ); ?>
+		<?php wrbc_hub_how(
+			'Bulk Optimize runs the optimizer across many posts in one go, so you can refresh a backlog of older posts without doing them one at a time. Each optimized post waits for your review before it changes &mdash; nothing is published automatically.',
+			array(
+				'Tick the posts you want from the list below (search and filter to find them).',
+				'Click to start the batch &mdash; it optimizes them one after another in the background.',
+				'As each finishes, review it and approve or discard. Nothing changes on a post until you approve it.',
+			),
+			'Each post uses 1 credit, the same as optimizing it on its own.'
+		); ?>
 		<?php if ( $added >= 0 ) : ?><div class="notice notice-success inline"><p><?php echo esc_html( $added ? $added . ' post' . ( 1 === $added ? '' : 's' ) . ' added to the queue.' : 'Those posts are already queued or waiting for review.' ); ?></p></div><?php endif; ?>
 
 		<div class="wrbc-card" id="wrbb-status"></div>

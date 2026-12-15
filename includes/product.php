@@ -117,23 +117,21 @@ function wrbc_product_page() {
 	wp_localize_script( 'wrbc-product', 'WRBCP', array(
 		'ajax' => admin_url( 'admin-ajax.php' ), 'nonce' => wp_create_nonce( 'wrbc_product' ), 'items' => $items,
 		'connected' => ! empty( $acc['email'] ), 'per' => $per, 'slots' => (int) ( $acc['product_slots'] ?? 0 ), 'credits' => (int) ( $acc['credits'] ?? 0 ),
-		'buy' => $acc['buy_url'] ?? WRBC_SERVER, 'settings' => admin_url( 'options-general.php?page=wrbc-settings' ),
+		'buy' => wrbc_buy_url( $acc ), 'settings' => admin_url( 'options-general.php?page=wrbc-settings' ),
 	) );
 	?>
-	<div class="wrap wrbc wrbcp">
-		<div class="wrbc-head">
-			<div><p class="wrbc-kicker">Product Optimizer</p><h1><?php echo 1 === count( $ids ) ? esc_html( get_the_title( $ids[0] ) ) : esc_html( count( $ids ) . ' products' ); ?></h1></div>
-			<div class="wrbc-credits">
-				<?php if ( empty( $acc['email'] ) ) : ?>
-					<a class="button button-primary" href="<?php echo esc_url( admin_url( 'options-general.php?page=wrbc-settings' ) ); ?>">Connect your account</a>
-				<?php else : ?>
-					<span><b id="wrbcp-credits"><?php echo (int) $acc['credits']; ?></b> credits · <b id="wrbcp-slots"><?php echo (int) ( $acc['product_slots'] ?? 0 ); ?></b> product runs left</span>
-					<a href="<?php echo esc_url( $acc['buy_url'] ?? WRBC_SERVER ); ?>" target="_blank" rel="noopener">Buy more</a>
-				<?php endif; ?>
-			</div>
-		</div>
+	<div class="wrap wrbc wrbh wrbcp">
+		<?php wrbc_hub_header( 'Product Optimizer', ( 1 === count( $ids ) ? 'Product: ' . get_the_title( $ids[0] ) : ( $ids ? count( $ids ) . ' products' : 'Sharpen your WooCommerce product pages' ) ), true ); ?>
+		<?php wrbc_hub_how(
+			'Product Optimizer rewrites WooCommerce product titles and descriptions so they read well, convert better and rank &mdash; keeping your facts, then you preview and approve before anything is saved.',
+			array(
+				'Pick a product from the list below (or tick several in <a href="' . esc_url( admin_url( 'edit.php?post_type=product' ) ) . '">Products</a> and use the bulk action).',
+				'Click to optimize, then compare the original and the new version side by side.',
+				'Approve to save it to the product, or discard it. Nothing changes until you approve.',
+			)
+		); ?>
 		<?php if ( ! $ids ) : ?>
-			<div class="wrbc-card"><p>Choose products in <a href="<?php echo esc_url( admin_url( 'edit.php?post_type=product' ) ); ?>">Products</a>: hover one and click <strong>Optimize product</strong>, or tick several and pick <strong>Optimize with WRB</strong> from Bulk actions.</p></div>
+			<?php wrbc_hub_pick_posts( array( 'post_type' => 'product', 'statuses' => array( 'publish', 'draft', 'private' ), 'url' => function ( $id ) { return wrbc_product_url( $id ); }, 'button' => 'Optimize', 'label' => 'Pick a product to optimize', 'empty' => 'No products yet.' ) ); ?>
 		<?php else : ?>
 			<div class="wrbc-card wrbcp-intro">
 				<p><strong>1 credit optimizes <?php echo (int) $per; ?> products.</strong> Each product gets an answer-first summary, benefit bullets, use-case copy, a spec table, FAQs with FAQ schema, a comparison with similar products in your store, SEO title and description, image alt text and richer product structured data. Only facts already in your product are used.</p>

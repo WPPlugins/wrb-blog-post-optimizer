@@ -29,7 +29,7 @@
 		if ( r.email ) h += card( 'email', field( 'Subject', r.email.subject, 60, 1, 'is-short' ) + field( 'Preview text', r.email.preview, 90, 2, 'is-short' ) + field( 'Body', r.email.body, 0, 8 ) + '<p class="wrbcr-meta">Button: <b>' + esc( r.email.cta_text ) + '</b> → ' + esc( r.email.link || '' ) + '</p>' );
 		if ( r.video ) {
 			var v = r.video, rows = ( v.script || [] ).map( function ( line, i ) { return '<tr><td>' + ( i + 1 ) + '</td><td>' + esc( line ) + '</td><td>' + esc( ( v.on_screen || [] )[ i ] || '' ) + '</td></tr>'; } ).join( '' );
-			var audio = v.voiceover ? '<div class="wrbcr-audio"><audio controls preload="none" src="' + esc( v.voiceover ) + '"></audio> <a class="button" href="' + esc( v.voiceover ) + '" download>Download voiceover MP3</a></div>' : '';
+			var audio = v.voiceover ? '<div class="wrbcr-audio"><audio controls preload="none" src="' + esc( v.voiceover ) + '"></audio> <a class="button" href="' + esc( v.voiceover ) + '" download>Download voiceover MP3</a></div>' : '<div class="wrbcr-audio" id="wrbcr-voiceslot"></div>';
 			h += card( 'video',
 				field( 'Title', v.title, 60, 1, 'is-short' ) +
 				'<table class="widefat striped wrbcr-script"><thead><tr><th>#</th><th>Say</th><th>On-screen caption</th></tr></thead><tbody>' + rows + '</tbody></table>' +
@@ -58,6 +58,24 @@
 		c.textContent = ta.value.length + ' / ' + lim; c.classList.toggle( 'is-over', ta.value.length > lim );
 	} );
 
+	function getVoice() {
+		var slot = $( 'wrbcr-voiceslot' );
+		if ( slot ) slot.innerHTML = '<span class="description">Recording the voiceover... about 20 seconds.</span>';
+		var fd = new FormData();
+		fd.append( 'action', 'wrbc_repurpose_voice' ); fd.append( 'nonce', C.nonce ); fd.append( 'post', C.post );
+		fetch( C.ajax, { method: 'POST', body: fd, credentials: 'same-origin' } ).then( function ( r ) { return r.json(); } ).then( function ( r ) {
+			var s = $( 'wrbcr-voiceslot' ); if ( ! s ) return;
+			if ( r.success && r.data && r.data.voiceover ) {
+				if ( C.saved && C.saved.video ) C.saved.video.voiceover = r.data.voiceover;
+				s.innerHTML = '<audio controls preload="none" src="' + esc( r.data.voiceover ) + '"></audio> <a class="button" href="' + esc( r.data.voiceover ) + '" download>Download voiceover MP3</a>';
+			} else {
+				s.innerHTML = '<span class="description">The voiceover could not be recorded this time. Your posts are saved — use "Create a new version" to try again.</span>';
+			}
+		} ).catch( function () {
+			var s = $( 'wrbcr-voiceslot' ); if ( s ) s.innerHTML = '<span class="description">The voiceover could not be recorded this time, but your posts are saved.</span>';
+		} );
+	}
+
 	function run() {
 		err( '' ); show( 'wrbcr-start', false ); show( 'wrbcr-out', false ); show( 'wrbcr-progress', true );
 		var t0 = Date.now(); clearInterval( tick );
@@ -70,6 +88,7 @@
 			if ( ! r.success ) { show( 'wrbcr-progress', false ); show( C.saved ? 'wrbcr-out' : 'wrbcr-start', true ); err( r.data && r.data.message || 'Something went wrong.' ); return; }
 			if ( $( 'wrbc-credit-count' ) && r.data.credits != null ) $( 'wrbc-credit-count' ).textContent = r.data.credits;
 			C.saved = r.data.result; render( r.data.result );
+			if ( r.data.want_voice && r.data.result && r.data.result.video && ( r.data.result.video.script || [] ).length && ! r.data.result.video.voiceover ) getVoice();
 		} ).catch( function () {
 			clearInterval( tick ); show( 'wrbcr-progress', false ); show( C.saved ? 'wrbcr-out' : 'wrbcr-start', true );
 			err( 'The connection dropped. Refresh the page in a minute; if the posts finished they will be saved here.' );

@@ -84,22 +84,20 @@ function wrbc_category_page() {
 			'original' => array( 'description' => wpautop( $t->description ) ),
 		);
 	}
-	wp_localize_script( 'wrbc-category', 'WRBCC', array( 'ajax' => admin_url( 'admin-ajax.php' ), 'nonce' => wp_create_nonce( 'wrbc_category' ), 'items' => $items, 'buy' => $acc['buy_url'] ?? WRBC_SERVER ) );
+	wp_localize_script( 'wrbc-category', 'WRBCC', array( 'ajax' => admin_url( 'admin-ajax.php' ), 'nonce' => wp_create_nonce( 'wrbc_category' ), 'items' => $items, 'buy' => wrbc_buy_url( $acc ) ) );
 	?>
-	<div class="wrap wrbc wrbcp">
-		<div class="wrbc-head">
-			<div><p class="wrbc-kicker">Category Optimizer</p><h1><?php echo 1 === count( $ids ) ? esc_html( get_term( $ids[0] )->name ) : esc_html( count( $ids ) . ' categories' ); ?></h1></div>
-			<div class="wrbc-credits">
-				<?php if ( empty( $acc['email'] ) ) : ?>
-					<a class="button button-primary" href="<?php echo esc_url( admin_url( 'options-general.php?page=wrbc-settings' ) ); ?>">Connect your account</a>
-				<?php else : ?>
-					<span><b id="wrbcp-credits"><?php echo (int) $acc['credits']; ?></b> credits · <b id="wrbcp-slots"><?php echo (int) ( $acc['category_slots'] ?? 0 ); ?></b> category runs left</span>
-					<a href="<?php echo esc_url( $acc['buy_url'] ?? WRBC_SERVER ); ?>" target="_blank" rel="noopener">Buy more</a>
-				<?php endif; ?>
-			</div>
-		</div>
+	<div class="wrap wrbc wrbh wrbcp">
+		<?php wrbc_hub_header( 'Category Optimizer', ( 1 === count( $ids ) ? 'Category: ' . get_term( $ids[0] )->name : ( $ids ? count( $ids ) . ' categories' : 'Give your WooCommerce category pages real content' ) ), true ); ?>
+		<?php wrbc_hub_how(
+			'Category Optimizer adds proper content to a WooCommerce category page &mdash; a short intro above the product grid, a buying guide linking your subcategories and products, top picks, FAQs with schema, and an SEO title and description. It uses only facts from your store, and you approve before anything is saved.',
+			array(
+				'Pick a category from the list below (or tick several in <a href="' . esc_url( admin_url( 'edit-tags.php?taxonomy=product_cat&post_type=product' ) ) . '">Products &rarr; Categories</a> and use the bulk action).',
+				'Click to optimize and review what it produced.',
+				'Approve to save it to the category page, or discard it. Nothing changes until you approve.',
+			)
+		); ?>
 		<?php if ( ! $ids ) : ?>
-			<div class="wrbc-card"><p>Go to <a href="<?php echo esc_url( admin_url( 'edit-tags.php?taxonomy=product_cat&post_type=product' ) ); ?>">Products → Categories</a>, hover a category and click <strong>Optimize category</strong>, or tick several and choose <strong>Optimize with WRB</strong> from Bulk actions.</p></div>
+			<?php wrbc_hub_pick_terms( array( 'taxonomy' => 'product_cat', 'url' => function ( $id ) { return wrbc_category_url( $id ); }, 'button' => 'Optimize', 'label' => 'Pick a category to optimize', 'empty' => 'No product categories yet.' ) ); ?>
 		<?php else : ?>
 			<div class="wrbc-card wrbcp-intro">
 				<p><strong>1 credit optimizes <?php echo (int) $per; ?> categories.</strong> Each category gets a short intro above the product grid, a buying guide with links to your subcategories and products, top picks, FAQs with FAQ schema, product list structured data, and an SEO title and description. Only facts from your store are used.</p>

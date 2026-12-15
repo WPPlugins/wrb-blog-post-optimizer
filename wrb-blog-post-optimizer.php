@@ -3,7 +3,7 @@
  * Plugin Name: WRB Blog Post Optimizer
  * Plugin URI: https://writerankbuild.com/blog-post-optimizer/
  * Description: Optimize any blog post in one click with Write Rank Build. Preview the new version side by side and approve before anything changes.
- * Version: 1.9.3
+ * Version: 1.12.18
  * Author: Write Rank Build
  * Author URI: https://writerankbuild.com
  * Requires at least: 6.3
@@ -13,17 +13,22 @@
  */
 if ( ! defined( 'ABSPATH' ) ) exit;
 
-define( 'WRBC_VER', '1.9.3' );
+define( 'WRBC_VER', '1.12.18' );
 define( 'WRBC_FILE', __FILE__ );
 define( 'WRBC_URL', plugin_dir_url( __FILE__ ) );
 if ( ! defined( 'WRBC_SERVER' ) ) define( 'WRBC_SERVER', 'https://writerankbuild.com' );
 require_once __DIR__ . '/includes/bulk.php';
 if ( file_exists( __DIR__ . '/includes/updater.php' ) ) require_once __DIR__ . '/includes/updater.php'; // direct-download builds only
-if ( ! defined( 'WRBC_REVIEW_URL' ) ) define( 'WRBC_REVIEW_URL', '' ); // set in the WordPress.org build
+if ( ! defined( 'WRBC_REVIEW_URL' ) ) define( 'WRBC_REVIEW_URL', 'https://wordpress.org/support/plugin/wrb-blog-post-optimizer/reviews/#new-post' ); // WordPress.org build
 require_once __DIR__ . '/includes/perks.php';
 require_once __DIR__ . '/includes/repurpose.php';
 require_once __DIR__ . '/includes/product.php';
 require_once __DIR__ . '/includes/category.php';
+require_once __DIR__ . '/includes/quotable.php';
+require_once __DIR__ . '/includes/faqs.php';
+require_once __DIR__ . '/includes/gbp.php';
+require_once __DIR__ . '/includes/reviews.php';
+require_once __DIR__ . '/includes/writer.php';
 require_once __DIR__ . '/includes/hub.php';
 
 /* ------------------------------------------------------------------ */
@@ -62,6 +67,29 @@ function wrbc_refresh_account() {
 	$fresh = wrbc_api( 'POST', 'account', array( 'site_url' => home_url() ) );
 	if ( ! is_wp_error( $fresh ) && ! empty( $fresh['email'] ) ) wrbc_save( array( 'account' => $fresh ) );
 }
+
+/** Buy-credits URL. Connected sites route through a one-click magic login so the
+ *  purchase lands on the same account the site key spends from — no password,
+ *  no separate login. Not connected: fall back to the public pricing page. */
+function wrbc_buy_url( $acc = null ) {
+	if ( wrbc_opt( 'key' ) ) {
+		return wp_nonce_url( admin_url( 'admin.php?page=wrbc-settings&wrbc_buy=1' ), 'wrbc_buy' );
+	}
+	return ( is_array( $acc ) && ! empty( $acc['buy_url'] ) ) ? $acc['buy_url'] : WRBC_SERVER;
+}
+
+/** Catch the Buy-credits click: fetch a one-time login link and send the user to
+ *  the pricing page already signed in to their account. */
+add_action( 'admin_init', function () {
+	if ( empty( $_GET['wrbc_buy'] ) ) return; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+	if ( ! current_user_can( 'edit_posts' ) ) return;
+	if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ?? '' ) ), 'wrbc_buy' ) ) return;
+	$dest = ( isset( $_GET['dest'] ) && 'account' === $_GET['dest'] ) ? 'account' : 'pricing'; // phpcs:ignore
+	$res  = wrbc_api( 'POST', 'login-link', array( 'dest' => $dest ) );
+	$url  = ( ! is_wp_error( $res ) && ! empty( $res['url'] ) ) ? $res['url'] : ( trailingslashit( WRBC_SERVER ) . 'blog-post-optimizer/#pricing' );
+	wp_redirect( $url ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- deliberate external redirect to writerankbuild.com
+	exit;
+} );
 
 /** Pick two brand colors from the active theme palette. */
 function wrbc_detect_colors() {
@@ -113,6 +141,35 @@ add_filter( 'plugin_action_links_' . plugin_basename( __FILE__ ), function ( $l 
 function wrbc_settings_page() {
 	if ( ! current_user_can( 'manage_options' ) ) return;
 	$msg = '';
+
+	// Email-only free trial: create a passwordless account on the server, get a
+	// site key back, and connect this site. Credits unlock when they confirm.
+	if ( isset( $_POST['wrbc_signup'] ) && check_admin_referer( 'wrbc_signup' ) ) {
+		$email = sanitize_email( wp_unslash( $_POST['signup_email'] ?? '' ) );
+		if ( ! $email || ! is_email( $email ) ) {
+			$msg = '<div class="notice notice-error inline"><p>Please enter a valid email address.</p></div>';
+		} else {
+			$res = wp_remote_post( trailingslashit( WRBC_SERVER ) . 'wp-json/wrb/v1/signup', array(
+				'timeout' => 30,
+				'headers' => array( 'Content-Type' => 'application/json', 'Accept' => 'application/json' ),
+				'body'    => wp_json_encode( array( 'email' => $email, 'site' => home_url() ) ),
+			) );
+			if ( is_wp_error( $res ) ) {
+				$msg = '<div class="notice notice-error inline"><p>Could not reach Write Rank Build: ' . esc_html( $res->get_error_message() ) . '</p></div>';
+			} else {
+				$data = json_decode( wp_remote_retrieve_body( $res ), true );
+				if ( ! empty( $data['ok'] ) && ! empty( $data['key'] ) ) {
+					wrbc_save( array( 'key' => $data['key'], 'account' => array() ) );
+					$acc2 = wrbc_api( 'POST', 'account', array( 'site_url' => home_url() ) );
+					if ( ! is_wp_error( $acc2 ) ) wrbc_save( array( 'account' => $acc2 ) );
+					$msg = '<div class="notice notice-success inline"><p>' . esc_html( ! empty( $data['message'] ) ? $data['message'] : 'Your site is connected. Check your inbox to unlock your free posts.' ) . '</p></div>';
+				} else {
+					$msg = '<div class="notice notice-error inline"><p>' . esc_html( ! empty( $data['error'] ) ? $data['error'] : 'Could not start your free trial. Please try again.' ) . '</p></div>';
+				}
+			}
+		}
+	}
+
 	if ( isset( $_POST['wrbc_save'] ) && check_admin_referer( 'wrbc_settings' ) ) {
 		$key = trim( sanitize_text_field( wp_unslash( $_POST['key'] ?? '' ) ) );
 		$ch  = array(
@@ -130,17 +187,17 @@ function wrbc_settings_page() {
 		wrbc_save( $ch );
 		if ( wrbc_opt( 'key' ) ) {
 			$acc = wrbc_api( 'POST', 'account', array( 'site_url' => home_url() ) );
-			if ( is_wp_error( $acc ) ) { $msg = '<div class="notice notice-error"><p>' . esc_html( $acc->get_error_message() ) . '</p></div>'; wrbc_save( array( 'account' => array() ) ); }
+			if ( is_wp_error( $acc ) ) { $msg = '<div class="notice notice-error inline"><p>' . esc_html( $acc->get_error_message() ) . '</p></div>'; wrbc_save( array( 'account' => array() ) ); }
 			else {
 				wrbc_save( array( 'account' => $acc ) );
-				$msg = '<div class="notice notice-success"><p>Connected as ' . esc_html( $acc['email'] ) . '.</p></div>';
+				$msg = '<div class="notice notice-success inline"><p>Connected as ' . esc_html( $acc['email'] ) . '.</p></div>';
 				if ( $ch['credit_link'] && ! $link_was ) {
 					$claim = wrbc_claim_link();
-					if ( $claim ) $msg .= '<div class="notice notice-' . ( is_wp_error( $claim ) ? 'warning' : 'success' ) . '"><p>' . esc_html( is_wp_error( $claim ) ? $claim->get_error_message() : $claim['message'] ) . '</p></div>';
+					if ( $claim ) $msg .= '<div class="notice inline notice-' . ( is_wp_error( $claim ) ? 'warning' : 'success' ) . '"><p>' . esc_html( is_wp_error( $claim ) ? $claim->get_error_message() : $claim['message'] ) . '</p></div>';
 				}
 			}
 		} else {
-			$msg = '<div class="notice notice-success"><p>Saved.</p></div>';
+			$msg = '<div class="notice notice-success inline"><p>Saved.</p></div>';
 		}
 	}
 	if ( 'post' !== ( isset( $_SERVER['REQUEST_METHOD'] ) ? sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) : '' ) ) wrbc_refresh_account();
@@ -150,11 +207,25 @@ function wrbc_settings_page() {
 	<div class="wrap wrbh">
 			<?php wrbc_hub_header( 'Settings', 'Connect your account and control how the optimizer works.', true ); ?>
 			<?php echo wp_kses_post( $msg ); ?>
+			<?php if ( empty( $acc['email'] ) ) : ?>
+			<form method="post" class="wrbh-form" style="margin-bottom:18px">
+				<?php wp_nonce_field( 'wrbc_signup' ); ?>
+				<div class="wrbh-panel">
+					<h3>Start free — no account needed</h3>
+					<p class="wrbh-psub">Enter your email and we'll connect this site and give you 3 free posts. Click the link we email you to unlock them, and you're ready to optimize.</p>
+					<div class="wrbh-field">
+						<label class="wrbh-flabel" for="wrbc-signup-email">Your email</label>
+						<input id="wrbc-signup-email" type="email" name="signup_email" required autocomplete="email" placeholder="you@example.com">
+						<p style="margin-top:12px"><button class="button button-primary button-hero" name="wrbc_signup" value="1" type="submit">Get 3 free posts</button></p>
+					</div>
+				</div>
+			</form>
+			<?php endif; ?>
 			<form method="post" class="wrbh-form">
 				<?php wp_nonce_field( 'wrbc_settings' ); ?>
 				<div class="wrbh-panel">
 					<h3>Account</h3>
-					<p class="wrbh-psub">Connect the plugin to your Write Rank Build account so it can use your credits.</p>
+					<p class="wrbh-psub">Already have a site key from your Write Rank Build account? Paste it here to connect.</p>
 					<div class="wrbh-field">
 						<label class="wrbh-flabel" for="wrbc-key">Site key <?php echo wp_kses_post( wrbc_hub_tip( 'Create a site key in your Write Rank Build account and paste it here. It links this site to your credit balance so optimizations can run.' ) ); ?></label>
 						<input id="wrbc-key" type="password" name="key" autocomplete="off" value="<?php echo $s['key'] ? '••••••••' . esc_attr( substr( $s['key'], -4 ) ) : ''; ?>" placeholder="wrb_…">
@@ -192,27 +263,12 @@ function wrbc_settings_page() {
 			</form>
 			<div class="wrbh-privacy">
 				<h3>How this plugin uses Write Rank Build</h3>
-				<p>This plugin is an interface for the Write Rank Build optimization service (<a href="<?php echo esc_url( WRBC_SERVER ); ?>" target="_blank" rel="noopener">writerankbuild.com</a>). Nothing is sent until you connect a site key. After that, the plugin contacts the service only when you load these screens (to show your credit balance), when you click to optimize a post or product or create social posts, and once a day if you turned on the credit link. It sends that post’s title, content and link, your site name and address, and a list of your published post and page titles and links (used for internal links). Write Rank Build processes the content with AI providers (Anthropic, OpenAI and Google) to write the result, images and audio, and returns it to your site.</p>
+				<p>This plugin is an interface for the Write Rank Build optimization service (<a href="<?php echo esc_url( WRBC_SERVER ); ?>" target="_blank" rel="noopener">writerankbuild.com</a>). Nothing is sent until you connect a site key. After that, the plugin contacts the service only when you load these screens (to show your credit balance), when you click to optimize a post or product, write a new post, or create social posts, and once a day if you turned on the credit link. When you optimize, it sends that post’s title, content and link, your site name and address, and a list of your published post and page titles and links (used for internal links). When you use the Blog Writer, it sends the brief you enter (your keyword, topic, highlights and options) and your site name and address. Write Rank Build processes the content with AI providers (Anthropic, OpenAI and Google) to write the result, images and audio, and returns it to your site.</p>
 				<p><a href="<?php echo esc_url( WRBC_SERVER . '/privacy-policy/' ); ?>" target="_blank" rel="noopener">Privacy policy</a> · <a href="<?php echo esc_url( WRBC_SERVER . '/terms/' ); ?>" target="_blank" rel="noopener">Terms of service</a></p>
 			</div>
 		</div>
 	<?php
 }
-
-/* One-time "What's new" notice after updating. */
-add_action( 'admin_notices', function () {
-	if ( ! current_user_can( 'edit_posts' ) || get_user_meta( get_current_user_id(), 'wrbc_seen_social', true ) ) return;
-	$screen = get_current_screen();
-	if ( ! $screen || false === strpos( (string) $screen->id, 'wrbc-settings' ) ) return;
-	$dismiss = wp_nonce_url( add_query_arg( 'wrbc_dismiss_social', 1 ), 'wrbc_dismiss_social' );
-	echo '<div class="notice notice-info"><p><strong>New in WRB Optimizer: Social posts.</strong> Turn any published post into a Google Business Profile update, Facebook, LinkedIn, X and Instagram posts, an email newsletter and a short video script with voiceover. Hover a post in <a href="' . esc_url( admin_url( 'edit.php?post_status=publish' ) ) . '">Posts</a> and click <em>Social posts</em>. <a href="' . esc_url( $dismiss ) . '">Dismiss</a></p></div>';
-} );
-add_action( 'admin_init', function () {
-	if ( empty( $_GET['wrbc_dismiss_social'] ) || ! current_user_can( 'edit_posts' ) || ! check_admin_referer( 'wrbc_dismiss_social' ) ) return; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- nonce checked by check_admin_referer().
-	update_user_meta( get_current_user_id(), 'wrbc_seen_social', 1 );
-	wp_safe_redirect( remove_query_arg( array( 'wrbc_dismiss_social', '_wpnonce' ) ) );
-	exit;
-} );
 
 /* ------------------------------------------------------------------ */
 /* Entry points: posts list, block editor, classic editor              */
@@ -220,14 +276,6 @@ add_action( 'admin_init', function () {
 /** Where customers report a faulty result (screenshot → 1 credit back). */
 function wrbc_report_url() { return WRBC_SERVER . '/contact-us/?topic=optimizer-support#contact-form'; }
 function wrbc_page_url( $post_id ) { return admin_url( 'admin.php?page=wrb-optimize&post=' . (int) $post_id ); }
-
-add_filter( 'post_row_actions', function ( $a, $post ) {
-	if ( 'post' === $post->post_type && current_user_can( 'edit_post', $post->ID ) ) {
-		$a['wrb_optimize'] = '<a href="' . esc_url( wrbc_page_url( $post->ID ) ) . '"><strong>Optimize with WRB</strong></a>';
-		if ( 'publish' === $post->post_status ) $a['wrb_repurpose'] = '<a href="' . esc_url( wrbc_repurpose_url( $post->ID ) ) . '">Social posts</a>';
-	}
-	return $a;
-}, 10, 2 );
 
 add_action( 'post_submitbox_misc_actions', function ( $post ) {
 	if ( 'post' !== $post->post_type ) return;
@@ -255,7 +303,21 @@ function wrbc_preview_links( $post ) {
 function wrbc_optimize_page() {
 	$pid  = isset( $_GET['post'] ) ? absint( wp_unslash( $_GET['post'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only screen parameter, capability checked below.
 	$post = get_post( $pid );
-	if ( ! $post || ! current_user_can( 'edit_post', $pid ) ) { echo '<div class="wrap"><h1>Optimize with WRB</h1><p>Choose a post from <a href="' . esc_url( admin_url( 'edit.php' ) ) . '">Posts</a> and click “Optimize with WRB”.</p></div>'; return; }
+	if ( ! $post || ! current_user_can( 'edit_post', $pid ) ) {
+		echo '<div class="wrap wrbc wrbh">';
+		wrbc_hub_header( 'Optimize Post', 'Rewrite and restructure a post for SEO and AI search', true );
+		wrbc_hub_how(
+			'This is the core optimizer. It rebuilds one blog post &mdash; answer-first summary, key takeaways, table of contents, scannable sections, tables and charts, FAQs with schema, internal and expert links, SEO fields and images &mdash; all in your brand colors, with your words kept. You preview before anything changes. It runs on one post at a time.',
+			array(
+				'Pick a post from the list below (or use <strong>Bulk Optimize</strong> for many at once).',
+				'On that post&rsquo;s screen, choose whether to include audio and images, then click <strong>Optimize</strong>.',
+				'Preview the result side by side with the original, and approve it or restore the original.',
+			)
+		);
+		wrbc_hub_pick_posts( array( 'url' => function ( $id ) { return wrbc_page_url( $id ); }, 'button' => 'Optimize', 'label' => 'Pick a post to optimize' ) );
+		echo '</div>';
+		return;
+	}
 	// Refresh balance and pricing from the server (cached briefly) so new purchases show right away.
 	wrbc_refresh_account();
 	$s       = wrbc_opt();
@@ -277,21 +339,16 @@ function wrbc_optimize_page() {
 		'repurpose' => wrbc_repurpose_url( $pid ),
 	) );
 	?>
-	<div class="wrap wrbc">
-		<div class="wrbc-head">
-			<div>
-				<p class="wrbc-kicker">Optimize with WRB</p>
-				<h1><?php echo esc_html( get_the_title( $post ) ?: '(no title)' ); ?></h1>
-			</div>
-			<div class="wrbc-credits">
-				<?php if ( empty( $acc['email'] ) ) : ?>
-					<a class="button button-primary" href="<?php echo esc_url( admin_url( 'admin.php?page=wrbc-settings' ) ); ?>">Connect your account</a>
-				<?php else : ?>
-					<span><b id="wrbc-credit-count"><?php echo (int) $acc['credits']; ?></b> credits</span>
-					<a href="<?php echo esc_url( $acc['buy_url'] ?? WRBC_SERVER ); ?>" target="_blank" rel="noopener">Buy more</a>
-				<?php endif; ?>
-			</div>
-		</div>
+	<div class="wrap wrbc wrbh">
+		<?php wrbc_hub_header( 'Optimize Post', 'Post: ' . ( get_the_title( $post ) ?: '(no title)' ), true ); ?>
+		<?php wrbc_hub_how(
+			'This rewrites and restructures this post for SEO and AI search &mdash; adding an answer-first summary, key takeaways, a table of contents, scannable sections, tables and charts, FAQs with schema, internal and expert links, and SEO fields &mdash; all in your brand colors. Your words stay yours, and you preview the result before anything changes.',
+			array(
+				'Choose whether to include the audio player and images below.',
+				'Click <strong>Optimize</strong> and wait a minute while it rebuilds the post.',
+				'Preview the optimized version side by side with the original, then approve to apply it or restore the original.',
+			)
+		); ?>
 
 		<?php if ( get_post_meta( $pid, '_wrb_optimized', true ) && ! $pending ) : ?>
 			<div class="notice notice-info inline"><p>This post was optimized on <?php echo esc_html( wp_date( get_option( 'date_format' ), (int) get_post_meta( $pid, '_wrb_optimized', true ) ) ); ?>. <button type="button" class="button-link" id="wrbc-restore">Restore the original</button></p></div>
@@ -351,6 +408,56 @@ function wrbc_ajax_guard() {
 	return $pid;
 }
 
+/**
+ * Does this site show a table of contents in a sidebar/widget area? The server
+ * already detects TOCs inside the post content (blocks, shortcodes and
+ * auto-inserted TOCs all appear in the rendered content we send), so here we
+ * only need to catch the one thing it cannot see: a TOC placed in a widget.
+ * When true, the optimizer will not add its own TOC.
+ *
+ * @return bool
+ */
+function wrbc_has_sidebar_toc() {
+	$toc_re = '#\[(toc|ez-toc|lwptoc|table-of-contents|su_table_of_contents)\b'
+		. '|wp:(rank-math/toc-block|ultimate-blocks/table-of-contents|kadence/tableofcontents|yoast-seo/table-of-contents|ub/table-of-contents|cm-table-of-contents)'
+		. '|(ez-toc-container|lwptoc|toc_container|wp-block-rank-math-toc|kt-table-of-content)#i';
+
+	$has = false;
+
+	// Legacy (non-block) TOC widgets placed in a sidebar.
+	$sidebars = get_option( 'sidebars_widgets', array() );
+	foreach ( (array) $sidebars as $area => $widgets ) {
+		if ( $has || 'wp_inactive_widgets' === $area || ! is_array( $widgets ) ) {
+			continue;
+		}
+		foreach ( $widgets as $w ) {
+			if ( is_string( $w ) && preg_match( '#(ezw?_?tco|ez[_-]?toc|eztoc|lwp?[_-]?toc|luckywp_toc|toc[_-]?plus|toc[_-]?widget|table[_-]?of[_-]?content|fixed[_-]?toc|(^|[_-])toc([_-]|$))#i', $w ) ) {
+				$has = true;
+				break;
+			}
+		}
+	}
+
+	// A TOC block placed inside a block widget in a sidebar.
+	if ( ! $has ) {
+		$blocks = get_option( 'widget_block', array() );
+		foreach ( (array) $blocks as $b ) {
+			if ( is_array( $b ) && ! empty( $b['content'] ) && preg_match( $toc_re, (string) $b['content'] ) ) {
+				$has = true;
+				break;
+			}
+		}
+	}
+
+	/**
+	 * Allow a site to force the "already has a TOC" flag on or off (covers a
+	 * theme that prints a TOC in a sidebar without a widget, or a false match).
+	 *
+	 * @param bool $has Whether a sidebar/widget TOC was detected.
+	 */
+	return (bool) apply_filters( 'wrbc_has_sidebar_toc', $has );
+}
+
 function wrbc_payload( $pid, $opts ) {
 	$post = get_post( $pid );
 	$GLOBALS['post'] = $post; setup_postdata( $post ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- needed so the_content filters render this post; reset below.
@@ -361,6 +468,9 @@ function wrbc_payload( $pid, $opts ) {
 	foreach ( array_diff( get_posts( array( 'numberposts' => 81, 'post_status' => 'publish', 'fields' => 'ids' ) ), array( $pid ) ) as $id ) $links[] = array( 'title' => get_the_title( $id ), 'url' => get_permalink( $id ), 'type' => 'post' );
 	foreach ( get_posts( array( 'post_type' => 'page', 'numberposts' => 25, 'post_status' => 'publish', 'fields' => 'ids' ) ) as $id ) $links[] = array( 'title' => get_the_title( $id ), 'url' => get_permalink( $id ), 'type' => 'page' );
 	if ( post_type_exists( 'product' ) ) foreach ( get_posts( array( 'post_type' => 'product', 'numberposts' => 40, 'post_status' => 'publish', 'fields' => 'ids' ) ) as $id ) $links[] = array( 'title' => get_the_title( $id ), 'url' => get_permalink( $id ), 'type' => 'product' );
+	// Tell the server not to add a TOC when the site already shows one in a
+	// sidebar/widget. (In-content TOCs are detected server-side from $html.)
+	$opts = array_merge( (array) $opts, array( 'has_toc' => wrbc_has_sidebar_toc() ) );
 	return array(
 		'post'    => array( 'title' => get_the_title( $post ), 'url' => get_permalink( $post ), 'content' => $html ),
 		'site'    => array( 'name' => get_bloginfo( 'name' ), 'url' => home_url( '/' ), 'description' => get_bloginfo( 'description' ) ),
@@ -448,7 +558,8 @@ function wrbc_apply_result( $pid ) {
 		$block = "<!-- wp:image {\"id\":{$att},\"sizeSlug\":\"large\",\"linkDestination\":\"none\",\"className\":\"wrb-opt-img\"} -->\n<figure class=\"wp-block-image size-large wrb-opt-img\"><img src=\"" . esc_url( $new ) . "\" alt=\"" . esc_attr( $img['alt'] ?? '' ) . "\" class=\"wp-image-{$att}\"/>" . $cap . "</figure>\n<!-- /wp:image -->";
 		$content = preg_replace( '#<!-- wp:image \{[^}]*\} -->\s*<figure[^>]*><img src="' . preg_quote( esc_url( $img['url'] ), '#' ) . '"[^>]*/>(?:<figcaption[^>]*>.*?</figcaption>)?</figure>\s*<!-- /wp:image -->#s', $block, $content );
 	}
-	if ( ! empty( $r['featured']['url'] ) ) {
+	// Only add a featured image when the post doesn't already have one — never replace the user's own.
+	if ( ! empty( $r['featured']['url'] ) && ! has_post_thumbnail( $pid ) ) {
 		$att = media_sideload_image( $r['featured']['url'], $pid, $r['featured']['alt'] ?? '', 'id' );
 		if ( ! is_wp_error( $att ) ) { update_post_meta( $att, '_wp_attachment_image_alt', sanitize_text_field( $r['featured']['alt'] ?? '' ) ); set_post_thumbnail( $pid, $att ); }
 	}
@@ -565,6 +676,8 @@ add_action( 'enqueue_block_assets', function () {
 add_action( 'wp_head', function () {
 	if ( ! is_singular() || wrbc_is_preview() ) return;
 	$pid  = get_queried_object_id();
+	// If a [wrb_faq] block is present (e.g. FAQ Builder rebuilt the FAQs), the shortcode emits the schema; don't double it.
+	if ( has_shortcode( (string) get_post_field( 'post_content', $pid ), 'wrb_faq' ) ) return;
 	$faqs = get_post_meta( $pid, '_wrb_faqs', true );
 	if ( ! get_post_meta( $pid, '_wrb_optimized', true ) || empty( $faqs ) ) return;
 	$items = array();

@@ -25,7 +25,21 @@ function wrbc_repurpose_channels() {
 function wrbc_repurpose_page() {
 	$pid  = isset( $_GET['post'] ) ? absint( wp_unslash( $_GET['post'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only screen parameter, capability checked below.
 	$post = get_post( $pid );
-	if ( ! $post || ! current_user_can( 'edit_post', $pid ) ) { echo '<div class="wrap"><h1>Social posts</h1><p>Choose a post from <a href="' . esc_url( admin_url( 'edit.php' ) ) . '">Posts</a> and click “Social posts”.</p></div>'; return; }
+	if ( ! $post || ! current_user_can( 'edit_post', $pid ) ) {
+		echo '<div class="wrap wrbc wrbh">';
+		wrbc_hub_header( 'Social Posts', 'Turn a blog post into ready-to-paste social captions', true );
+		wrbc_hub_how(
+			'Social Posts takes one of your published posts and writes ready-to-paste captions for Facebook, X, LinkedIn, Instagram and more &mdash; each sized and styled for that platform. You copy the ones you want; it never posts anything on your behalf. It runs on one post at a time.',
+			array(
+				'Pick a published post from the list below.',
+				'On that post&rsquo;s screen, choose the channels you want (Facebook, X, LinkedIn, and more).',
+				'Click generate, then copy each caption wherever you post.',
+			)
+		);
+		wrbc_hub_pick_posts( array( 'statuses' => array( 'publish' ), 'url' => function ( $id ) { return wrbc_repurpose_url( $id ); }, 'button' => 'Make social posts', 'label' => 'Pick a post to start', 'empty' => 'No published posts yet.' ) );
+		echo '</div>';
+		return;
+	}
 	wrbc_refresh_account();
 	$s     = wrbc_opt();
 	$acc   = $s['account'];
@@ -41,21 +55,16 @@ function wrbc_repurpose_page() {
 		'saved'    => $saved ?: null,
 	) );
 	?>
-	<div class="wrap wrbc wrbcr">
-		<div class="wrbc-head">
-			<div>
-				<p class="wrbc-kicker">Social posts</p>
-				<h1><?php echo esc_html( get_the_title( $post ) ?: '(no title)' ); ?></h1>
-			</div>
-			<div class="wrbc-credits">
-				<?php if ( empty( $acc['email'] ) ) : ?>
-					<a class="button button-primary" href="<?php echo esc_url( admin_url( 'options-general.php?page=wrbc-settings' ) ); ?>">Connect your account</a>
-				<?php else : ?>
-					<span><b id="wrbc-credit-count"><?php echo (int) $acc['credits']; ?></b> credits</span>
-					<a href="<?php echo esc_url( $acc['buy_url'] ?? WRBC_SERVER ); ?>" target="_blank" rel="noopener">Buy more</a>
-				<?php endif; ?>
-			</div>
-		</div>
+	<div class="wrap wrbc wrbh wrbcr">
+		<?php wrbc_hub_header( 'Social Posts', 'Post: ' . ( get_the_title( $post ) ?: '(no title)' ), true ); ?>
+		<?php wrbc_hub_how(
+			'This turns this post into ready-to-paste captions for Facebook, X, LinkedIn, Instagram and more &mdash; each sized and styled for that platform. You copy the ones you want; nothing is posted on your behalf.',
+			array(
+				'Pick the channels you want captions for below.',
+				'Click generate and let it draft a caption for each one.',
+				'Copy the captions you like and paste them wherever you post.',
+			)
+		); ?>
 
 		<?php if ( 'publish' !== $post->post_status ) : ?>
 			<div class="notice notice-warning inline"><p>Publish this post first so the social posts can link to it.</p></div>
@@ -101,16 +110,38 @@ add_action( 'wp_ajax_wrbc_repurpose', function () {
 	$pid  = wrbc_ajax_guard();
 	$post = get_post( $pid );
 	if ( 'publish' !== $post->post_status ) wp_send_json_error( array( 'message' => 'Publish this post first so the social posts can link to it.' ) );
+	$want_voice = ! empty( $_POST['voiceover'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked in wrbc_ajax_guard() above.
 	$GLOBALS['post'] = $post; setup_postdata( $post ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- needed so the_content filters render this post; reset below.
 	$html = apply_filters( 'the_content', $post->post_content ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- core filter, renders blocks and shortcodes.
 	wp_reset_postdata();
+	// Step 1: text only. The voiceover (slow) is recorded in a second request so this
+	// call finishes well inside tight host timeouts (e.g. SiteGround's ~2 minute cap).
 	$res = wrbc_api( 'POST', 'repurpose', array(
 		'post'    => array( 'title' => get_the_title( $post ), 'url' => get_permalink( $post ), 'content' => $html ),
 		'site'    => array( 'name' => get_bloginfo( 'name' ), 'url' => home_url( '/' ), 'description' => get_bloginfo( 'description' ) ),
-		'options' => array( 'voiceover' => ! empty( $_POST['voiceover'] ) ), // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked at the top of this handler.
-	), 200 );
+		'options' => array( 'voiceover' => false ),
+	), 180 );
 	if ( is_wp_error( $res ) ) wp_send_json_error( array( 'message' => $res->get_error_message() ) );
 	update_post_meta( $pid, '_wrb_repurpose', wp_slash( $res['result'] ) );
 	if ( isset( $res['credits'] ) ) wrbc_save( array( 'account' => array_merge( wrbc_opt( 'account' ), array( 'credits' => (int) $res['credits'] ) ) ) );
-	wp_send_json_success( array( 'result' => $res['result'], 'credits' => $res['credits'] ?? null ) );
+	wp_send_json_success( array( 'result' => $res['result'], 'credits' => $res['credits'] ?? null, 'want_voice' => $want_voice ) );
+} );
+
+/* Step 2: record the voiceover for the saved repurpose and merge it in. Short request. */
+add_action( 'wp_ajax_wrbc_repurpose_voice', function () {
+	$pid    = wrbc_ajax_guard();
+	$saved  = get_post_meta( $pid, '_wrb_repurpose', true );
+	$script = ( is_array( $saved ) && ! empty( $saved['video']['script'] ) ) ? array_values( (array) $saved['video']['script'] ) : array();
+	if ( ! $script ) wp_send_json_error( array( 'message' => 'No video script to record.' ) );
+	$res = wrbc_api( 'POST', 'repurpose-voice', array(
+		'script'   => $script,
+		'site_url' => home_url( '/' ),
+	), 120 );
+	if ( is_wp_error( $res ) ) wp_send_json_error( array( 'message' => $res->get_error_message() ) );
+	$url = (string) ( $res['voiceover'] ?? '' );
+	if ( $url && is_array( $saved ) ) {
+		$saved['video']['voiceover'] = $url;
+		update_post_meta( $pid, '_wrb_repurpose', wp_slash( $saved ) );
+	}
+	wp_send_json_success( array( 'voiceover' => $url ) );
 } );
