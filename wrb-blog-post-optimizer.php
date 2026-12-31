@@ -3,7 +3,7 @@
  * Plugin Name: WRB Blog Post Optimizer
  * Plugin URI: https://writerankbuild.com/blog-post-optimizer/
  * Description: Optimize any blog post in one click with Write Rank Build. Preview the new version side by side and approve before anything changes.
- * Version: 1.12.18
+ * Version: 1.12.19
  * Author: Write Rank Build
  * Author URI: https://writerankbuild.com
  * Requires at least: 6.3
@@ -13,7 +13,7 @@
  */
 if ( ! defined( 'ABSPATH' ) ) exit;
 
-define( 'WRBC_VER', '1.12.18' );
+define( 'WRBC_VER', '1.12.19' );
 define( 'WRBC_FILE', __FILE__ );
 define( 'WRBC_URL', plugin_dir_url( __FILE__ ) );
 if ( ! defined( 'WRBC_SERVER' ) ) define( 'WRBC_SERVER', 'https://writerankbuild.com' );
@@ -285,8 +285,16 @@ add_action( 'post_submitbox_misc_actions', function ( $post ) {
 add_action( 'enqueue_block_editor_assets', function () {
 	$screen = get_current_screen();
 	if ( ! $screen || 'post' !== $screen->post_type ) return;
+	$pid       = isset( $_GET['post'] ) ? absint( wp_unslash( $_GET['post'] ) ) : (int) get_the_ID(); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only, identifies the post being edited.
+	$has_audio = $pid && false !== strpos( (string) get_post_field( 'post_content', $pid ), 'wrb-opt-audio' );
 	wp_enqueue_script( 'wrbc-editor', WRBC_URL . 'assets/editor.js', array( 'wp-plugins', 'wp-element', 'wp-components', 'wp-data', 'wp-editor' ), WRBC_VER, true );
-	wp_localize_script( 'wrbc-editor', 'WRBC_EDITOR', array( 'url' => admin_url( 'admin.php?page=wrb-optimize&post=' ) ) );
+	wp_localize_script( 'wrbc-editor', 'WRBC_EDITOR', array(
+		'url'      => admin_url( 'admin.php?page=wrb-optimize&post=' ),
+		'ajax'     => admin_url( 'admin-ajax.php' ),
+		'nonce'    => $pid ? wp_create_nonce( 'wrbc_' . $pid ) : '',
+		'post'     => $pid,
+		'hasAudio' => $has_audio ? 1 : 0,
+	) );
 } );
 
 /* ------------------------------------------------------------------ */
@@ -591,6 +599,55 @@ add_action( 'wp_ajax_wrbc_apply', function () {
 	$res = wrbc_apply_result( $pid );
 	if ( is_wp_error( $res ) ) wp_send_json_error( array( 'message' => $res->get_error_message() ) );
 	wp_send_json_success( $res );
+} );
+
+/** Re-record the read-aloud audio from the post's current text (no rewrite). */
+add_action( 'wp_ajax_wrbc_redo_audio', function () {
+	$pid  = wrbc_ajax_guard();
+	$post = get_post( $pid );
+	if ( ! $post ) wp_send_json_error( array( 'message' => 'Post not found.' ) );
+	if ( false === strpos( (string) $post->post_content, 'wrb-opt-audio' ) ) {
+		wp_send_json_error( array( 'message' => 'This post does not have a read-aloud player yet. Optimize the post first to add one.' ) );
+	}
+	$confirm = ! empty( $_POST['confirm'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked in wrbc_ajax_guard().
+
+	// Read the post's current text the same way the front end renders it.
+	$GLOBALS['post'] = $post; setup_postdata( $post ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- needed so the_content filters render this post; reset below.
+	$html = apply_filters( 'the_content', $post->post_content ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- core filter.
+	wp_reset_postdata();
+	if ( strlen( wp_strip_all_tags( $html ) ) < 50 ) $html = $post->post_content;
+
+	$res = wrbc_api( 'POST', 'redo-audio', array(
+		'post'    => array( 'id' => $pid, 'title' => get_the_title( $post ), 'url' => get_permalink( $post ), 'content' => $html ),
+		'site'    => array( 'url' => home_url( '/' ) ),
+		'confirm' => $confirm ? 1 : 0,
+	), 180 );
+
+	if ( is_wp_error( $res ) ) {
+		$data = $res->get_error_data();
+		if ( 'wrbra_confirm' === $res->get_error_code() || ( is_array( $data ) && ! empty( $data['needs_confirm'] ) ) ) {
+			wp_send_json_error( array( 'message' => $res->get_error_message(), 'needs_confirm' => 1 ) );
+		}
+		wp_send_json_error( array( 'message' => $res->get_error_message() ) );
+	}
+
+	// Swap the new MP3 into the existing player block (updates the player and any download link).
+	$new = esc_url_raw( $res['audio'] ?? '' );
+	if ( $new && preg_match( '#wrb-opt-audio[\s\S]{0,800}?(https?://[^"\'\s]+?\.mp3)#i', $post->post_content, $m ) ) {
+		$old = $m[1];
+		if ( $old && $old !== $new ) {
+			$content = str_replace( $old, $new, $post->post_content );
+			wp_update_post( wp_slash( array( 'ID' => $pid, 'post_content' => $content ) ) );
+		}
+	}
+
+	if ( isset( $res['credits'] ) ) wrbc_save( array( 'account' => array_merge( (array) wrbc_opt( 'account' ), array( 'credits' => (int) $res['credits'] ) ) ) );
+
+	wp_send_json_success( array(
+		'free_left' => (int) ( $res['free_left'] ?? 0 ),
+		'pack_left' => (int) ( $res['pack_left'] ?? 0 ),
+		'charged'   => ! empty( $res['charged'] ),
+	) );
 } );
 
 add_action( 'wp_ajax_wrbc_restore', function () {

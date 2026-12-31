@@ -4,7 +4,7 @@ Tags: ai, seo, content optimization, content refresh, update posts
 Requires at least: 6.3
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.12.18
+Stable tag: 1.12.19
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -129,6 +129,9 @@ It works with posts written in the block editor or the classic editor. Posts bui
 9. Connect your account and set your brand colors in Settings.
 
 == Changelog ==
+
+= 1.12.19 =
+* New: "Redo read-aloud" button on the post editor. Edited a post after optimizing? Refresh its read-aloud audio from the current text in one click, without rewriting the post. 2 free refreshes per post, then 1 credit for 10 more.
 
 = 1.12.18 =
 * Improved: the table of contents now lists one heading per line.
